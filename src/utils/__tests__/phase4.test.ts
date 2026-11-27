@@ -11,7 +11,7 @@ import { menuItemCalc } from '../menu'
 import { ingredientFromRow, ingredientToRpc, priceFromRow, recipeFromRow, recipeToRpc, stockLevelsFrom, wasteFromRow, type RecipeRow } from '../../services/storage/mappers'
 import { normalizeIngredient, normalizeRecipe } from '../portions'
 import { withWageDetails } from '../../services/storage/supabaseRepository'
-import { hourlyCost } from '../staffCosts'
+import { costsForViewer, hourlyCost } from '../staffCosts'
 
 const ing = (id: string, p: Partial<Ingredient> = {}): Ingredient => ({
   id, name: id, category: '', packageSize: 1, unit: 'kg', price: 100, store: '', priceUpdated: '2026-11-01',
@@ -211,5 +211,34 @@ describe('timelønn skjult for medlemmer', () => {
 
   it('samme timekostnad i appen som i databasen (270,148 kr)', () => {
     expect(hourlyCost({ id: 'k', name: 'Kokk', mode: 'detaljert', hourlyWage: 200, holidayPayPercent: 12, pensionPercent: 2, employerTaxPercent: 14.1, otherPercent: 5, fixedHourlyCost: 0 }).total).toBeCloseTo(270.148, 3)
+  })
+})
+
+describe('kalkylesats for medlemmer', () => {
+  const costs = {
+    ...defaultCostSettings(), calculationRate: 450,
+    staffRoles: [{ id: 'k', name: 'Kokk', mode: 'detaljert' as const, hourlyWage: 200, holidayPayPercent: 12, pensionPercent: 2, employerTaxPercent: 14.1, otherPercent: 0, fixedHourlyCost: 0 }],
+  }
+  const dish = rec('d', { yieldCount: 1, labor: [{ id: 'l', roleId: 'k', people: 1, minutes: 60 }] })
+
+  it('eier/admin regner med faktisk timekostnad', () => {
+    expect(costsForViewer(costs, true)).toBe(costs)
+    expect(recipeCost(dish, { ...ctx([dish], []), costs: costsForViewer(costs, true) }).perUnit.labor).toBeCloseTo(hourlyCost(costs.staffRoles[0]).total)
+  })
+
+  it('medlemmer regner alle roller med kalkylesatsen og får ingen lønnsfelt', () => {
+    const v = costsForViewer(costs, false)
+    expect(v.staffRoles[0]).toMatchObject({ id: 'k', name: 'Kokk', mode: 'ferdig', fixedHourlyCost: 450, hourlyWage: 0 })
+    expect(recipeCost(dish, { ...ctx([dish], []), costs: v }).perUnit.labor).toBe(450)
+  })
+
+  it('uten kalkylesats regnes ikke personal for medlemmer', () => {
+    const v = costsForViewer({ ...costs, calculationRate: 0 }, false)
+    expect(recipeCost(dish, { ...ctx([dish], []), costs: v }).perUnit.labor).toBe(0)
+  })
+
+  it('roller fra databasen uten satser (slik medlemmer får dem) gir kalkylesatsen', () => {
+    const fromDb = { ...costs, staffRoles: [{ id: 'k', name: 'Kokk' }] as unknown as typeof costs.staffRoles }
+    expect(costsForViewer(fromDb, false).staffRoles[0].fixedHourlyCost).toBe(450)
   })
 })

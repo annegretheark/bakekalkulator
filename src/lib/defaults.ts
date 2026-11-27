@@ -114,7 +114,7 @@ export function ingredientExtras(): Pick<Ingredient, 'ean' | 'manufacturer' | 's
 }
 
 export function defaultCostSettings(): CostSettings {
-  return { staffRoles: [], operatingCosts: [], includeContinuousEquipment: true, unitsPerMonth: 0 }
+  return { staffRoles: [], operatingCosts: [], includeContinuousEquipment: true, unitsPerMonth: 0, calculationRate: 0 }
 }
 
 export function defaultEnergyInput(): EnergyInput {

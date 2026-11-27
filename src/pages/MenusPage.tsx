@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, ClipboardList, Pencil, Plus, Printer, ShieldAlert, Trash2 } from 'lucide-react'
 import { ALLERGEN_CODES, MENU_TYPES, type Menu, type MenuItem, type MenuType } from '../types'
 import { useData, useFormat } from '../hooks/useData'
-import { useCostContext, useReferencePrice } from '../hooks/useRecipeCosts'
+import { useCostContext, useReferencePrice, useWageAccess } from '../hooks/useRecipeCosts'
 import { Card, EmptyState, Notice, NumberField, PageHeader, SelectField, TextField } from '../components/ui'
 import { ALLERGEN_SHORT, ALLERGEN_STATUS_NAMES } from '../lib/allergens'
 import { formatMoney, formatPercent, uid } from '../utils/format'
@@ -31,6 +31,7 @@ export function MenusPage() {
   const f = useFormat()
   const { data, upsertMenu, deleteMenu } = useData()
   const ctx = useCostContext()
+  const wage = useWageAccess()
   const { source } = useReferencePrice()
   const [editing, setEditing] = useState<Menu | null>(null)
   const [viewing, setViewing] = useState<string | null>(null)
@@ -128,7 +129,7 @@ export function MenusPage() {
             <dt>Snitt råvareandel</dt><dd>{sum.avgFoodCostPercent === null ? '–' : formatPercent(sum.avgFoodCostPercent, f.locale)}</dd>
           </dl>
           {warnings.length > 0 && <Notice tone="warn">{warnings.slice(0, 6).join('. ')}{warnings.length > 6 ? ' …' : ''}</Notice>}
-          <p className="muted small">Energi regnes med {source}. Driftskostnader fordeles etter antall per måned under Personal og drift. Svinn er råvaresvinn fra ingrediensene og tilberedningssvinn fra oppskriftene.</p>
+          <p className="muted small">Energi regnes med {source}. Driftskostnader fordeles etter antall per måned under Personal og drift. Svinn er råvaresvinn fra ingrediensene og tilberedningssvinn fra oppskriftene.{!wage.canSeeWages && (wage.calculationRate > 0 ? ` Personal er regnet med bedriftens kalkylesats (${formatMoney(wage.calculationRate, f)} per time), ikke faktisk lønn.` : ' Personalkostnad er ikke med, fordi bedriften ikke har satt en kalkylesats.')}</p>
         </Card>
 
         <Card title="Prisforslag" className="no-print">

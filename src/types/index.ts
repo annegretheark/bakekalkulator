@@ -426,6 +426,11 @@ export interface CostSettings {
   includeContinuousEquipment: boolean
   /** Hvor mange stk/porsjoner som lages per måned. Driftskostnadene fordeles på dette. */
   unitsPerMonth: number
+  /**
+   * Felles kalkylesats (kr/time) for ansatte uten tilgang til lønn. Medlemmer regner
+   * personalkostnad med denne i stedet for de faktiske satsene. 0 = ikke med.
+   */
+  calculationRate: number
 }
 
 // ---------- Menyer ----------

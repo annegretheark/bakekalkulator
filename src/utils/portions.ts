@@ -64,6 +64,7 @@ export function normalizeCostSettings(c: Partial<CostSettings> | null | undefine
     operatingCosts: Array.isArray(c?.operatingCosts) ? c.operatingCosts : def.operatingCosts,
     includeContinuousEquipment: typeof c?.includeContinuousEquipment === 'boolean' ? c.includeContinuousEquipment : def.includeContinuousEquipment,
     unitsPerMonth: Number.isFinite(units) && units > 0 ? units : 0,
+    calculationRate: Number.isFinite(Number(c?.calculationRate)) && Number(c?.calculationRate) > 0 ? Number(c?.calculationRate) : 0,
   }
 }
 

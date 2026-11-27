@@ -59,6 +59,13 @@ export function CostsPage() {
             ? <p className="muted">Ingen roller er registrert ennå.</p>
             : <p>Roller du kan bruke når du registrerer arbeidstid i oppskriftene: <strong>{draft.staffRoles.map((r) => r.name).join(', ')}</strong>. Timelønn og satser ser bare eier og administrator.</p>
         )}
+        {readOnly && (
+          <p className="muted small">
+            {draft.calculationRate > 0
+              ? `Personalkostnad i oppskrifter og menyer regnes med bedriftens kalkylesats: ${formatMoney(draft.calculationRate, f)} per time.`
+              : 'Bedriften har ikke satt en kalkylesats, så personalkostnad er ikke med i kostnadene du ser.'}
+          </p>
+        )}
         {!readOnly && draft.staffRoles.map((r) => {
           const h = hourlyCost(r)
           return (
@@ -103,6 +110,12 @@ export function CostsPage() {
           </button>
         )}
         <Notice>Satsene er forslag. Kontroller arbeidsgiveravgiften for din sone og feriepenger og pensjon etter avtalene deres.</Notice>
+        {!readOnly && (
+          <div className="form-grid">
+            <NumberField label="Kalkylesats for ansatte" value={draft.calculationRate} max={100000} onChange={(v) => set({ calculationRate: v })} suffix="kr/t"
+              hint="Felles timesats som ansatte uten administratorrolle regner med. Faktisk lønn ser bare eier og administrator. 0 = personal tas ikke med for dem." />
+          </div>
+        )}
       </Card>
 
       <Card title="Driftskostnader" icon={Building}>

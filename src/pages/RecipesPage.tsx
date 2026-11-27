@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, Calculator, Clock, Copy, Gauge, Layers, Pencil, Pl
 import { ALLERGEN_CODES, BAKE_TYPES, RECIPE_CATEGORIES, UNITS, type BakeType, type Recipe, type RecipeCategory, type Unit, type YieldUnit } from '../types'
 import { useData, useFormat, useT } from '../hooks/useData'
 import { useAuth } from '../hooks/useAuth'
-import { useRecipeBreakdown, useReferencePrice, type RecipeBreakdown } from '../hooks/useRecipeCosts'
+import { useCostContext, useRecipeBreakdown, useReferencePrice, useWageAccess, type RecipeBreakdown } from '../hooks/useRecipeCosts'
 import { useBusiness } from '../hooks/useBusiness'
 import { Card, EmptyState, Notice, NumberField, PageHeader, Segmented, SelectField, TextField } from '../components/ui'
 import { EquipmentUsesEditor } from '../components/EquipmentUsesEditor'
@@ -40,6 +40,7 @@ export function RecipesPage() {
   const auth = useAuth()
   const canEditCosts = !(auth.user && auth.activeOrg && auth.activeOrg.role === 'member')
   const breakdown = useRecipeBreakdown()
+  const costCtx = useCostContext()
   const { source: priceSource } = useReferencePrice()
   const [handoff] = useState(() => takeRecipe())
   const [editing, setEditing] = useState<Recipe | null>(handoff?.draft ?? null)
@@ -157,7 +158,7 @@ export function RecipesPage() {
             </Card>
 
             <Card title="Arbeidstid, emballasje og svinn" icon={Users}>
-              <LaborEditor lines={e.labor} roles={data.costs.staffRoles} onChange={(labor) => set({ labor })} canEditRoles={canEditCosts} />
+              <LaborEditor lines={e.labor} roles={costCtx.costs.staffRoles} onChange={(labor) => set({ labor })} canEditRoles={canEditCosts} />
               <div className="form-grid">
                 <NumberField label="Emballasje" value={e.packagingPerUnit} max={100000} onChange={(v) => set({ packagingPerUnit: v })} suffix={`kr/${yieldWord(e.yieldUnit, 1)}`} hint="Boks, pose, beger, serviett" />
                 <NumberField label="Tilberedningssvinn" value={e.wastePercent} max={94} onChange={(v) => set({ wastePercent: v })} suffix="%" hint="Andel som går tapt eller kastes i produksjonen. Råvaresvinn settes på ingrediensen." />
@@ -348,12 +349,14 @@ export function RecipesPage() {
 /** Kostnadsoppstilling: råvarer, strøm, personal, emballasje, drift. Tomme poster vises ikke. */
 function CostList({ bd, unit, perKg, label }: { bd: RecipeBreakdown; unit: string; perKg: number | null; label?: string }) {
   const f = useFormat()
+  const wage = useWageAccess()
+  const hasLabor = bd.full.base.laborHours > 0
   return (
     <>
       <dl className="kv">
         <dt>Råvarer</dt><dd>{formatMoney(bd.bake.ingredientCost, f)}</dd>
         <dt>Strøm (estimert)</dt><dd>{formatMoney(bd.bake.electricityCost, f)}</dd>
-        {bd.labor > 0 && <><dt>Personal</dt><dd>{formatMoney(bd.labor, f)}</dd></>}
+        {hasLabor && (wage.canSeeWages || wage.calculationRate > 0) && <><dt>Personal{wage.canSeeWages ? '' : ' (kalkylesats)'}</dt><dd>{formatMoney(bd.labor, f)}</dd></>}
         {bd.waste > 0 && <><dt>Svinn</dt><dd>{formatMoney(bd.waste, f)}</dd></>}
         {bd.packaging > 0 && <><dt>Emballasje</dt><dd>{formatMoney(bd.packaging, f)}</dd></>}
         {bd.overhead > 0 && <><dt>Driftskostnader</dt><dd>{formatMoney(bd.overhead, f)}</dd></>}
@@ -361,6 +364,8 @@ function CostList({ bd, unit, perKg, label }: { bd: RecipeBreakdown; unit: strin
         <dt>Per {unit}</dt><dd><strong>{formatMoney(bd.perUnit, f)}</strong></dd>
         {perKg !== null && <><dt>Per kilo</dt><dd>{formatMoney(perKg, f)}</dd></>}
       </dl>
+      {hasLabor && !wage.canSeeWages && wage.calculationRate <= 0 && <p className="muted small">Personalkostnad er ikke med. Eier eller administrator kan sette en kalkylesats under Personal og drift.</p>}
+      {hasLabor && !wage.canSeeWages && wage.calculationRate > 0 && <p className="muted small">Personal er regnet med bedriftens kalkylesats ({formatMoney(wage.calculationRate, f)} per time), ikke faktisk lønn.</p>}
       {bd.full.overheadMissing && <Notice tone="warn">Driftskostnadene er ikke fordelt: oppgi antall per måned under Kostnader.</Notice>}
     </>
   )

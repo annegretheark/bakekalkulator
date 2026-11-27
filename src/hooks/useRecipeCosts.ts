@@ -4,6 +4,8 @@ import { computeBake } from '../utils/bake'
 import { recipeCost, subRecipeLineCost, type RecipeCostContext } from '../utils/recipeCost'
 import { useData } from './useData'
 import { usePriceData } from './usePriceData'
+import { useAuth } from './useAuth'
+import { costsForViewer } from '../utils/staffCosts'
 
 /** Strømpris for kalkulasjoner av oppskrifter og menyer: dagens snitt, pris nå eller manuell pris. */
 export function useReferencePrice(): { price: number; source: string } {
@@ -14,12 +16,25 @@ export function useReferencePrice(): { price: number; source: string } {
   return { price: data.settings.price.manualTotalKrPerKwh, source: 'manuell reservepris' }
 }
 
+/**
+ * Om brukeren kan se lønn og faktisk personalkostnad: eier og administrator,
+ * og lokal modus. Medlemmer regner med kalkylesatsen.
+ */
+export function useWageAccess(): { canSeeWages: boolean; calculationRate: number } {
+  const auth = useAuth()
+  const { data } = useData()
+  const canSeeWages = !auth.configured || !auth.activeOrg || auth.activeOrg.role === 'owner' || auth.activeOrg.role === 'admin'
+  return { canSeeWages, calculationRate: data.costs.calculationRate }
+}
+
 export function useCostContext(): RecipeCostContext {
   const { data } = useData()
   const { price } = useReferencePrice()
+  const { canSeeWages } = useWageAccess()
   return useMemo(() => ({
-    recipes: data.recipes, ingredients: data.ingredients, equipment: data.equipment, costs: data.costs, pricePerKwh: price,
-  }), [data.recipes, data.ingredients, data.equipment, data.costs, price])
+    recipes: data.recipes, ingredients: data.ingredients, equipment: data.equipment,
+    costs: costsForViewer(data.costs, canSeeWages), pricePerKwh: price,
+  }), [data.recipes, data.ingredients, data.equipment, data.costs, price, canSeeWages])
 }
 
 export interface RecipeBreakdown {

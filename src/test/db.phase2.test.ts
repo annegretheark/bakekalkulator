@@ -178,18 +178,30 @@ describe('timelønn bare for eier og administrator', () => {
     await t.as(owner, 'select public.save_cost_settings($1, $2)', [bizOrg, { staffRoles: [role, fixed], operatingCosts: [], unitsPerMonth: 100 }])
   })
 
-  it('medlemmer får bare rollenavn og ferdig timekostnad, ingen lønnsdetaljer', async () => {
-    const s = (await t.as<{ settings: { staffRoles: Record<string, unknown>[]; unitsPerMonth: number } }>(staff, 'select settings from public.cost_settings where organization_id = $1', [bizOrg]))[0].settings
+  it('medlemmer får bare rollenavn – verken lønn eller timekostnad', async () => {
+    const s = (await t.as<{ settings: { staffRoles: Record<string, unknown>[]; unitsPerMonth: number; calculationRate: number } }>(staff, 'select settings from public.cost_settings where organization_id = $1', [bizOrg]))[0].settings
     expect(s.unitsPerMonth).toBe(100)
-    expect(s.staffRoles).toHaveLength(2)
-    for (const r of s.staffRoles) {
-      expect(Object.keys(r).sort()).toEqual(['fixedHourlyCost', 'id', 'mode', 'name'])
-      expect(r.mode).toBe('ferdig')
-    }
-    // 200 × 1,14 × 1,141 + 200 × 0,05 = 270,148
-    expect(Number(s.staffRoles[0].fixedHourlyCost)).toBeCloseTo(270.148, 3)
-    expect(Number(s.staffRoles[1].fixedHourlyCost)).toBe(330)
-    expect(JSON.stringify(s)).not.toContain('hourlyWage')
+    expect(s.staffRoles).toEqual([{ id: 'kokk', name: 'Kokk' }, { id: 'serv', name: 'Servitør' }])
+    expect(JSON.stringify(s)).not.toMatch(/hourlyWage|fixedHourlyCost|Percent/)
+    expect(s.calculationRate).toBe(0)
+  })
+
+  it('kalkylesatsen lagres av eier og kan leses av medlemmer; ugyldig verdi blir 0', async () => {
+    await t.as(owner, 'select public.save_cost_settings($1, $2)', [bizOrg, { staffRoles: [role, fixed], operatingCosts: [], unitsPerMonth: 100, calculationRate: 450 }])
+    const rate = async () => (await t.as<{ r: number }>(staff, `select (settings -> 'calculationRate')::numeric as r from public.cost_settings where organization_id = $1`, [bizOrg]))[0].r
+    expect(Number(await rate())).toBe(450)
+    await t.as(owner, 'select public.save_cost_settings($1, $2)', [bizOrg, { staffRoles: [role, fixed], operatingCosts: [], unitsPerMonth: 100, calculationRate: -5 }])
+    expect(Number(await rate())).toBe(0)
+    await t.as(owner, 'select public.save_cost_settings($1, $2)', [bizOrg, { staffRoles: [role, fixed], operatingCosts: [], unitsPerMonth: 100, calculationRate: 'mye' }])
+    expect(Number(await rate())).toBe(0)
+    await t.as(owner, 'select public.save_cost_settings($1, $2)', [bizOrg, { staffRoles: [role, fixed], operatingCosts: [], unitsPerMonth: 100, calculationRate: 450 }])
+  })
+
+  it('timekostnaden finnes bare i lønnstabellen (eier/admin)', async () => {
+    const w = (await t.as<{ roles: Record<string, unknown>[] }>(owner, 'select roles from public.staff_wages where organization_id = $1', [bizOrg]))[0].roles
+    expect(w[1]).toMatchObject({ fixedHourlyCost: 330 })
+    // Samme formel i databasen som i appen: 200 × 1,14 × 1,141 + 200 × 0,05 = 270,148
+    expect(Number((await t.su<{ c: string }>('select public.staff_role_hourly_cost($1) as c', [role]))[0].c)).toBeCloseTo(270.148, 3)
   })
 
   it('medlemmer kan ikke lese lønnstabellen; eier kan', async () => {
@@ -214,6 +226,7 @@ describe('timelønn bare for eier og administrator', () => {
 
   it('beregningsfunksjonene kan ikke kalles av klienter', async () => {
     await expect(t.as(staff, `select public.staff_role_hourly_cost('{}'::jsonb)`)).rejects.toThrow()
+    await expect(t.as(staff, `select public.staff_roles_public('[]'::jsonb)`)).rejects.toThrow()
   })
 })
 

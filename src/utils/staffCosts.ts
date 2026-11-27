@@ -31,6 +31,23 @@ export function hourlyCost(role: StaffRole): HourlyCostBreakdown {
   return { wage, holidayPay, pension, employerTax, other, total: wage + holidayPay + pension + employerTax + other }
 }
 
+/**
+ * Kostnadsoppsettet slik en bruker uten tilgang til lønn skal regne: alle roller
+ * får kalkylesatsen som ferdig timekostnad. Medlemmer har uansett ikke de
+ * faktiske satsene (databasen gir dem bare rollenavn).
+ */
+export function costsForViewer(costs: CostSettings, canSeeWages: boolean): CostSettings {
+  if (canSeeWages) return costs
+  const rate = costs.calculationRate > 0 ? costs.calculationRate : 0
+  return {
+    ...costs,
+    staffRoles: costs.staffRoles.map((r) => ({
+      id: r.id, name: r.name, mode: 'ferdig', fixedHourlyCost: rate,
+      hourlyWage: 0, employerTaxPercent: 0, holidayPayPercent: 0, pensionPercent: 0, otherPercent: 0,
+    })),
+  }
+}
+
 export interface LaborCostLine {
   lineId: string
   roleName: string
