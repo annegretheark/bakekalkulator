@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth'
 import { forgetEmail } from '../lib/lastEmail'
 import { navigate } from '../hooks/useRoute'
 import { Card, Notice, PageHeader, SelectField, TextField } from '../components/ui'
+import { DemoPanel } from '../components/DemoPanel'
 import { PLAN_FEATURES, PLAN_NAMES, trialDaysLeft } from '../lib/plans'
 import { localRepository } from '../services/storage'
 import { dbErrorMessage } from '../services/storage/mappers'
@@ -44,6 +45,8 @@ export function AccountPage() {
       {flash && <Notice>{flash} <button className="link" onClick={clearFlash}>Lukk</button></Notice>}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       {auth.contextError && <Notice tone="error">{auth.contextError}</Notice>}
+
+      <DemoPanel />
 
       <ImportPanel />
 

@@ -16,7 +16,7 @@ vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({
     configured: true, client: fakeClient, session: null, user: null, loading: false,
     context: null, contextError: null, activeOrg: null, plan: 'free', isAdmin: false,
-    recovery: false, clearRecovery: () => {}, flash: null, clearFlash: () => {}, refresh: async () => {}, setActiveOrg: async () => {}, signOut: async () => {},
+    recovery: false, clearRecovery: () => {}, flash: null, clearFlash: () => {}, refresh: async () => {}, dataVersion: 0, reloadData: () => {}, setActiveOrg: async () => {}, signOut: async () => {},
   }),
 }))
 

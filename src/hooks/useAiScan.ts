@@ -13,7 +13,8 @@ const OFF: AiStatus = { enabled: false, used: 0, limit: 0, resetsAt: null }
 export function useAiScan() {
   const auth = useAuth()
   const client = auth.client
-  const org = auth.activeOrg?.id ?? null
+  // AI er slått av i demobedrifter (sperres også på serveren)
+  const org = auth.activeOrg && !auth.activeOrg.is_demo ? auth.activeOrg.id : null
   const online = useOnline()
   const [status, setStatus] = useState<AiStatus>(OFF)
   const [busy, setBusy] = useState(false)

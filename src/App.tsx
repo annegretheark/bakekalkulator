@@ -93,10 +93,11 @@ function DataScope({ children }: { children: ReactNode }) {
   const { client, user, activeOrg, plan } = auth
   const scope = useMemo(() => {
     if (client && user && activeOrg) {
-      return { key: `sb:${user.id}:${activeOrg.id}:${plan}`, repository: new SupabaseRepository(client, activeOrg.id, user.id, plan) }
+      // Rollen og dataVersion er med: bytte til «ansatt» i demo og tilbakestilling laster dataene på nytt
+      return { key: `sb:${user.id}:${activeOrg.id}:${plan}:${activeOrg.role}:${auth.dataVersion}`, repository: new SupabaseRepository(client, activeOrg.id, user.id, plan) }
     }
     return { key: 'local', repository: localRepository }
-  }, [client, user, activeOrg, plan])
+  }, [client, user, activeOrg, plan, auth.dataVersion])
 
   if (auth.loading) return <div className="loading full"><Loader2 className="spin" aria-hidden /> Laster …</div>
   return <DataProvider key={scope.key} repository={scope.repository}>{children}</DataProvider>

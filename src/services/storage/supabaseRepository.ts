@@ -45,7 +45,7 @@ export class SupabaseRepository implements DataRepository {
       this.client.from('electricity_settings').select('settings').eq('organization_id', org).maybeSingle(),
       this.client.from('ingredients').select('*').eq('organization_id', org).order('name'),
       this.client.from('recipes').select('*, recipe_ingredients!recipe_ingredients_recipe_id_organization_id_fkey(*)').eq('organization_id', org).order('created_at'),
-      this.client.from('baking_history').select('*').eq('organization_id', org).order('baked_at', { ascending: false }).limit(1000),
+      this.client.from('baking_history').select('*').eq('organization_id', org).order('baked_at', { ascending: false }).limit(3000),
       this.client.from('equipment').select('*').eq('organization_id', org).order('created_at'),
       this.client.from('organizations').select('business_type').eq('id', org).maybeSingle(),
       this.client.from('cost_settings').select('settings').eq('organization_id', org).maybeSingle(),
@@ -53,7 +53,7 @@ export class SupabaseRepository implements DataRepository {
       this.client.from('suppliers').select('*').eq('organization_id', org).order('name'),
       this.client.from('ingredient_prices').select('*').eq('organization_id', org).gte('priced_at', yearAgo).order('priced_at', { ascending: false }).limit(5000),
       this.client.from('stock_levels').select('ingredient_id, quantity').eq('organization_id', org),
-      this.client.from('stock_movements').select('*').eq('organization_id', org).order('moved_at', { ascending: false }).limit(1000),
+      this.client.from('stock_movements').select('*').eq('organization_id', org).order('moved_at', { ascending: false }).limit(3000),
       this.client.from('waste_logs').select('*').eq('organization_id', org).gte('logged_at', yearAgo).order('logged_at', { ascending: false }).limit(5000),
       // Lønnsdetaljer: bare eier og administrator får rader (RLS). Medlemmer får ingen.
       this.client.from('staff_wages').select('roles').eq('organization_id', org).maybeSingle(),

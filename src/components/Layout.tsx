@@ -11,6 +11,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useOnline } from '../hooks/useOnline'
 import { PLAN_NAMES, trialDaysLeft } from '../lib/plans'
 import { businessProfile } from '../lib/businessTypes'
+import { DemoBanner } from './DemoPanel'
 
 const NAV: { key: RouteKey; label: TranslationKey; icon: LucideIcon }[] = [
   { key: 'oversikt', label: 'nav.overview', icon: LayoutDashboard },
@@ -120,6 +121,7 @@ export function Layout({ route, children }: { route: RouteKey; children: ReactNo
             <span>Du er uten nett. Det som allerede er lastet vises fortsatt, men lagring, strømpriser og strekkodeoppslag virker først når du er på nett igjen.</span>
           </div>
         )}
+        {!locked && <DemoBanner />}
         <main className="content">{children}</main>
         {!locked && <nav className="tabbar only-mobile" aria-label="Snarveier">
           {NAV.filter((n) => profile.mobileTabs.includes(n.key as never)).map(({ key, label, icon: Icon }) => (

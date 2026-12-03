@@ -4,6 +4,7 @@ import { Barcode, Camera, ImageUp, Lock, Package, Receipt, ScanText, Sparkles, X
 import { UNITS, type Ingredient, type Recipe, type Unit } from '../types'
 import { useData, useFormat } from '../hooks/useData'
 import { useScanAllowed } from '../hooks/useScanAllowed'
+import { useAuth } from '../hooks/useAuth'
 import { useAiScan } from '../hooks/useAiScan'
 import { navigate } from '../hooks/useRoute'
 import { defaultEnergyInput } from '../lib/defaults'
@@ -406,6 +407,7 @@ export function ReceiptScanPanel({ onClose, upload }: { onClose: (message?: stri
 export function IngredientScanPanel({ onDone, onCancel, upload }: { onDone: (draft: Ingredient, message: string) => void; onCancel: () => void; upload?: boolean }) {
   const { allowed, loggedIn } = useScanAllowed()
   const ai = useAiScan()
+  const demo = !!useAuth().activeOrg?.is_demo
   const [busy, setBusy] = useState(false)
   const [info, setInfo] = useState<{ tone: 'info' | 'warn' | 'error'; text: string } | null>(null)
 
@@ -415,6 +417,8 @@ export function IngredientScanPanel({ onDone, onCancel, upload }: { onDone: (dra
     try {
       const ean = await decodeBarcode(files[0])
       if (!ean) { setInfo({ tone: 'warn', text: 'Fant ingen strekkode i bildet. Ta bildet nærmere og rett på strekkoden – eller ta bilde av etiketten.' }); return }
+      // Ingen eksterne oppslag i demomodus
+      if (demo) { onDone({ ...blankIngredient(), ean }, `Strekkode ${ean}. Oppslag i varedatabasen er slått av i demomodus.`); return }
       let product
       try {
         product = await lookupProduct(ean)

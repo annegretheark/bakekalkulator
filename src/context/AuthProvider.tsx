@@ -28,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [contextError, setContextError] = useState<string | null>(null)
   const [recovery, setRecovery] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
+  const [dataVersion, setDataVersion] = useState(0)
 
   useEffect(() => {
     if (!client) return
@@ -97,6 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       flash,
       clearFlash: () => setFlash(null),
       refresh: loadContext,
+      dataVersion,
+      reloadData: () => setDataVersion((v) => v + 1),
       setActiveOrg: async (id: string) => {
         if (!client || !userId) return
         const { error } = await client.from('user_settings').update({ active_organization_id: id }).eq('user_id', userId)
@@ -110,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         navigate('oversikt')
       },
     }
-  }, [configured, client, session, userId, loading, context, contextError, recovery, flash, loadContext])
+  }, [configured, client, session, userId, loading, context, contextError, recovery, flash, loadContext, dataVersion])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

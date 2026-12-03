@@ -12,6 +12,12 @@ export interface OrgContext {
   /** Virksomhetstype (fra fase 1-migrasjonen). Mangler før migrasjonen er kjørt. */
   business_type?: string
   role: OrgRole
+  /** Demobedrift med fiktive data (fra demo-migrasjonen). */
+  is_demo?: boolean
+  demo_kind?: 'bakeri' | 'restaurant' | null
+  demo_expires_at?: string | null
+  /** Brukeren opprettet organisasjonen (kan tilbakestille og slette sin egen demo). */
+  created_by_me?: boolean
   member_count: number
   subscription: SubscriptionInfo | null
   features: { plan: Plan; max_recipes: number | null; max_ingredients: number | null; max_members: number; sales_calculator: boolean } | null
@@ -47,6 +53,9 @@ export interface AuthValue {
   flash: string | null
   clearFlash: () => void
   refresh: () => Promise<void>
+  /** Øker når dataene for aktiv organisasjon er byttet ut (f.eks. tilbakestilt demo), så de lastes på nytt. */
+  dataVersion: number
+  reloadData: () => void
   setActiveOrg: (id: string) => Promise<void>
   signOut: () => Promise<void>
 }
