@@ -37,3 +37,10 @@ dist-ssr
 /hovslagerkurs1@gmail.com.txt
 # Lokale tekstfiler
 /*.txt
+
+# Lokale dokumenter og data
+/GASTROMETRA_PLAN.md
+/KRAVSPESIFIKASJON.md
+/eposttilbud.docx
+/restauranter_no2.csv
+/restauranter_no2.xlsx
