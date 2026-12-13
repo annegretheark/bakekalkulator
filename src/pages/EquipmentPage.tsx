@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { ArrowLeft, Pencil, Plus, Refrigerator, Snowflake, Trash2, Wrench, Zap } from 'lucide-react'
+import { ArrowLeft, Camera, Pencil, Plus, Refrigerator, Snowflake, Trash2, Wrench, Zap } from 'lucide-react'
+import { EquipmentScanPanel } from '../components/ScanPanels'
+import { takeEquipment } from '../lib/scanHandoff'
 import { EQUIPMENT_TYPES, type EquipmentItem, type EquipmentType } from '../types'
 import { useData, useFormat } from '../hooks/useData'
 import { usePriceData } from '../hooks/usePriceData'
@@ -10,7 +12,7 @@ import { formatKwh, formatMoney, formatNumber, uid } from '../utils/format'
 
 type PowerUnit = 'W' | 'kW'
 
-function EquipmentForm({ initial, onSave, onCancel }: { initial: EquipmentItem; onSave: (e: EquipmentItem) => Promise<void>; onCancel: () => void }) {
+function EquipmentForm({ initial, onSave, onCancel, message }: { initial: EquipmentItem; onSave: (e: EquipmentItem) => Promise<void>; onCancel: () => void; message?: string | null }) {
   const [e, setE] = useState(initial)
   const [unit, setUnit] = useState<PowerUnit>(initial.watt >= 10000 ? 'kW' : 'W')
   const [busy, setBusy] = useState(false)
@@ -23,6 +25,7 @@ function EquipmentForm({ initial, onSave, onCancel }: { initial: EquipmentItem; 
     <>
       <PageHeader title={initial.name ? `Rediger ${initial.name}` : 'Nytt utstyr'}
         actions={<button className="btn ghost" onClick={onCancel}><ArrowLeft size={16} /> Tilbake</button>} />
+      {message && <Notice>{message}</Notice>}
       {e.isEstimate && (
         <Notice tone="warn">Verdiene er <strong>anslag</strong> fra en mal. Legg inn effekten fra typeskiltet på ditt eget utstyr for riktigere beregninger.</Notice>
       )}
@@ -87,12 +90,17 @@ export function EquipmentPage() {
   const f = useFormat()
   const { data, upsertEquipment, deleteEquipment } = useData()
   const prices = usePriceData()
-  const [editing, setEditing] = useState<EquipmentItem | null>(null)
+  // Utkast fra «Skann»-siden åpnes rett i skjemaet
+  const [handoff] = useState(() => takeEquipment())
+  const [editing, setEditing] = useState<EquipmentItem | null>(handoff?.draft ?? null)
+  const [message, setMessage] = useState<string | null>(handoff?.message ?? null)
+  const [scanning, setScanning] = useState(false)
   const [template, setTemplate] = useState<EquipmentType | ''>('')
   const price = prices.todayAverage ?? prices.currentTotal ?? data.settings.price.manualTotalKrPerKwh
 
   if (editing) {
-    return <EquipmentForm initial={editing} onCancel={() => setEditing(null)} onSave={async (e) => { await upsertEquipment(e); setEditing(null) }} />
+    const done = () => { setEditing(null); setMessage(null) }
+    return <EquipmentForm key={editing.id} initial={editing} message={message} onCancel={done} onSave={async (e) => { await upsertEquipment(e); done() }} />
   }
 
   const production = data.equipment.filter((e) => !e.continuous)
@@ -124,7 +132,14 @@ export function EquipmentPage() {
   return (
     <>
       <PageHeader title="Utstyr" description="Registrer ovner, maskiner og kjøleutstyr. Velg utstyret i oppskrifter og kalkulasjoner."
-        actions={<button className="btn primary" onClick={() => setEditing({ ...equipmentFromTemplate('annet', uid()), name: '', isEstimate: false })}><Plus size={18} /> Nytt utstyr</button>} />
+        actions={<>
+          <button className="btn ghost" onClick={() => setScanning(true)}><Camera size={18} /> Skann typeskilt</button>
+          <button className="btn primary" onClick={() => setEditing({ ...equipmentFromTemplate('annet', uid()), name: '', isEstimate: false })}><Plus size={18} /> Nytt utstyr</button>
+        </>} />
+
+      {scanning && (
+        <EquipmentScanPanel onCancel={() => setScanning(false)} onDone={(draft, msg) => { setScanning(false); setMessage(msg); setEditing(draft) }} />
+      )}
 
       <Card title="Legg til fra mal" icon={Plus}>
         <div className="form-grid">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SCHEMAS, SYSTEM_PROMPTS, base64Bytes, sanitize, sanitizeIngredient, sanitizeReceipt, sanitizeRecipe, validateRequest } from '../../../supabase/functions/_shared/aiScan'
-import { ingredientFromAi, receiptFromAi, recipeFromAi } from '../aiMapping'
+import { SCHEMAS, SYSTEM_PROMPTS, base64Bytes, sanitize, sanitizeEquipment, sanitizeIngredient, sanitizeReceipt, sanitizeRecipe, validateRequest } from '../../../supabase/functions/_shared/aiScan'
+import { equipmentFromAi, ingredientFromAi, receiptFromAi, recipeFromAi } from '../aiMapping'
+import { EQUIPMENT_TYPES } from '../../types'
 import { allergensFromOff, lookupProduct, ProductLookupError } from '../../services/scan'
 import { scaledSize } from '../../services/aiScan'
 import { blankIngredient } from '../../lib/scanHandoff'
@@ -62,6 +63,30 @@ describe('AI-svar valideres og renses', () => {
       allergens: [{ code: 'gluten', level: 'ja' }, { code: 'notter', level: 'spor' }, { code: 'gluten', level: 'spor' }, { code: 'kokos', level: 'ja' }, { code: 'egg', level: 'nei' }],
     })
     expect(a.allergens).toEqual({ gluten: 'ja', notter: 'spor' })
+  })
+})
+
+describe('AI-svar for typeskilt på utstyr', () => {
+  it('renser typeskilt: ukjent type blir annet, effekt i watt med tak', () => {
+    const e = sanitizeEquipment({ type: 'romskip', manufacturer: ' Sveba\u0007Dahlen ', model: 'S400', serial_number: '123', rated_power_watt: 250000, voltage: '400V 3N~', gas: 'ja' })
+    expect(e).toEqual({ type: 'annet', manufacturer: 'Sveba Dahlen', model: 'S400', serialNumber: '123', watt: 100000, voltage: '400V 3N~', gas: false })
+    expect(sanitizeEquipment({ type: 'bakerovn', rated_power_watt: 0 })).toMatchObject({ type: 'bakerovn', watt: null })
+    expect(sanitizeEquipment(null)).toMatchObject({ type: 'annet', manufacturer: '', watt: null })
+    expect(sanitize('utstyr', { type: 'frityr', gas: true })).toMatchObject({ kind: 'utstyr', equipment: { type: 'frityr', gas: true } })
+  })
+
+  it('skjemaet har samme typer som utstyrsregisteret', () => {
+    const props = (SCHEMAS.utstyr as { properties: { type: { enum: string[] } } }).properties
+    expect(props.type.enum).toEqual(EQUIPMENT_TYPES)
+  })
+
+  it('utstyr fra typeskilt: effekt fra skiltet, bruksverdier fra malen', () => {
+    const e = equipmentFromAi({ type: 'bakerovn', manufacturer: 'Sveba Dahlen', model: 'S400', serialNumber: 'A1', watt: 13500, voltage: '400V', gas: false }, 'x')
+    expect(e).toMatchObject({ id: 'x', name: 'Bakerovn Sveba Dahlen', type: 'bakerovn', watt: 13500, isEstimate: false, preheatMinutes: 45, continuous: false })
+    expect(e.comment).toMatch(/Serienr\.: A1/)
+    // Uten effekt på skiltet: malens anslag, fortsatt merket som anslag
+    const f = equipmentFromAi({ type: 'kjoleskap', manufacturer: '', model: '', serialNumber: '', watt: null, voltage: '', gas: false }, 'y')
+    expect(f).toMatchObject({ name: 'Kjøleskap', watt: 300, isEstimate: true, continuous: true })
   })
 })
 

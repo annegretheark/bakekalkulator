@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ingredientExtras } from '../lib/defaults'
-import { Barcode, Camera, ImageUp, Lock, Package, Receipt, ScanText, Sparkles, X } from 'lucide-react'
-import { UNITS, type Ingredient, type Recipe, type Unit } from '../types'
+import { Barcode, Camera, ImageUp, Lock, Package, Receipt, ScanText, Sparkles, Wrench, X } from 'lucide-react'
+import { UNITS, type EquipmentItem, type Ingredient, type Recipe, type Unit } from '../types'
 import { useData, useFormat } from '../hooks/useData'
 import { useScanAllowed } from '../hooks/useScanAllowed'
 import { useAuth } from '../hooks/useAuth'
@@ -11,7 +11,8 @@ import { defaultEnergyInput } from '../lib/defaults'
 import { businessProfile } from '../lib/businessTypes'
 import { decodeBarcode, lookupProduct, ProductLookupError, recognizeText, type OcrProgress } from '../services/scan'
 import { matchIngredient, packageUnitFor, parseReceiptText, parseRecipeText, type ParsedReceipt, type ParsedRecipe } from '../utils/scanParse'
-import { ingredientFromAi, receiptFromAi, recipeFromAi, type AiParsedRecipe } from '../utils/aiMapping'
+import { equipmentFromAi, ingredientFromAi, receiptFromAi, recipeFromAi, type AiParsedRecipe } from '../utils/aiMapping'
+import { equipmentFromTemplate } from '../lib/equipmentTemplates'
 import { formatDate, formatMoney, toLocalDateKey, uid } from '../utils/format'
 import { blankIngredient } from '../lib/scanHandoff'
 import { Card, Notice, NumberField, SelectField, TextField } from './ui'
@@ -471,3 +472,66 @@ export function IngredientScanPanel({ onDone, onCancel, upload }: { onDone: (dra
     </Card>
   )
 }
+
+// ---------- Utstyr (typeskilt) ----------
+
+/**
+ * Skann typeskiltet på en ovn eller annet utstyr med AI. Henter produsent, modell,
+ * effekt og type, og åpner utstyrsskjemaet med bruksverdier fra malen for typen.
+ * Typeskilt har for lite fast struktur til tekstgjenkjenning på telefonen, så
+ * uten AI registreres utstyret manuelt.
+ */
+export function EquipmentScanPanel({ onDone, onCancel, upload }: { onDone: (draft: EquipmentItem, message: string) => void; onCancel: () => void; upload?: boolean }) {
+  const ai = useAiScan()
+  const manual = () => onDone({ ...equipmentFromTemplate('annet', uid()), name: '', isEstimate: false }, 'Fyll inn utstyret. Effekten står på typeskiltet.')
+
+  const scan = async (file: File) => {
+    const res = await ai.run('utstyr', file)
+    if (res?.kind !== 'utstyr') return
+    const e = res.equipment
+    const found = e.manufacturer || e.model || e.watt
+    if (!found) {
+      onDone(equipmentFromAi(e, uid()), 'Fant ikke produsent, modell eller effekt på bildet. Fyll inn verdiene fra typeskiltet selv, eller prøv et skarpere bilde.')
+      return
+    }
+    onDone(equipmentFromAi(e, uid()), [
+      'Tolket fra typeskiltet med AI. Kontroller type, navn og effekt.',
+      e.watt ? '' : 'Effekten sto ikke på bildet, så verdien er et anslag fra malen.',
+      e.gas ? 'Utstyret ser ut til å være gassdrevet: bare strømforbruket regnes med.' : '',
+      'Forvarming, effektandel og brukstid er anslag for typen. Juster dem etter hvordan dere bruker utstyret.',
+    ].filter(Boolean).join(' '))
+  }
+
+  return (
+    <Card title="Skann ovn eller utstyr" icon={Wrench} actions={<button className="icon-btn" aria-label="Lukk" onClick={onCancel}><X size={18} /></button>}>
+      <p className="muted small">
+        Ta bilde av typeskiltet, den lille metallplaten eller etiketten med produsent, modell og effekt (W eller kW).
+        Den sitter ofte bak, på siden eller innenfor døren.
+      </p>
+      {ai.available ? (
+        <div className="actions">
+          <PhotoButton label={ai.busy ? 'Tolker …' : upload ? 'Velg bilde av typeskiltet' : 'Ta bilde av typeskiltet'} icon={<Sparkles size={16} />}
+            capture={!upload} onFiles={(f) => scan(f[0])} disabled={ai.busy} />
+          <button className="btn ghost" onClick={manual} disabled={ai.busy}>Registrer manuelt</button>
+        </div>
+      ) : (
+        <>
+          <Notice>
+            {!ai.active
+              ? 'Skanning av typeskilt bruker AI-tolkning, som krever innlogging og at AI-skanning er slått på.'
+              : ai.status.used >= ai.status.limit
+                ? 'Dere har brukt alle AI-skanningene for denne måneden.'
+                : 'AI-tolkning krever nettforbindelse.'}
+            {' '}Du kan registrere utstyret manuelt med effekten fra typeskiltet.
+          </Notice>
+          <div className="actions"><button className="btn primary" onClick={manual}>Registrer manuelt</button></div>
+        </>
+      )}
+      <AiQuota ai={ai} />
+      {ai.error && <Notice tone="error">{ai.error}</Notice>}
+      <p className="muted small">{TIPS_PLATE} Bildet sendes til AI-tjenesten for tolkning og lagres ikke.</p>
+    </Card>
+  )
+}
+
+const TIPS_PLATE = 'Tips: Tørk av skiltet, unngå gjenskinn fra blitsen, og få med hele skiltet.'

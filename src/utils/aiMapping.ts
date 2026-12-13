@@ -1,7 +1,8 @@
 // Fra AI-resultat (validert på serveren) til de samme forslagsstrukturene som
 // tekstgjenkjenningen gir, slik at brukeren kontrollerer alt i samme skjema.
-import type { AiIngredient, AiReceipt, AiRecipe } from '../../supabase/functions/_shared/aiScan'
-import type { Ingredient, Unit } from '../types'
+import type { AiEquipment, AiIngredient, AiReceipt, AiRecipe } from '../../supabase/functions/_shared/aiScan'
+import type { EquipmentItem, Ingredient, Unit } from '../types'
+import { EQUIPMENT_TYPE_NAMES, equipmentFromTemplate } from '../lib/equipmentTemplates'
 import type { ParsedReceipt, ParsedRecipe } from './scanParse'
 import { parsePackageSize } from './scanParse'
 
@@ -61,5 +62,28 @@ export function ingredientFromAi(a: AiIngredient, base: Ingredient): Ingredient 
     comment: a.ingredientsText ? `Ingredienser: ${a.ingredientsText}`.slice(0, 2000) : base.comment,
     allergens: a.allergens,
     allergensChecked: false,
+  }
+}
+
+/**
+ * Utstyr fra typeskiltet. Bruksverdiene (forvarming, effektandel, brukstid) kommer
+ * fra malen for typen. Effekten fra skiltet erstatter malens anslag; mangler den,
+ * beholdes anslaget og enheten står fortsatt merket som anslag.
+ */
+export function equipmentFromAi(a: AiEquipment, id: string): EquipmentItem {
+  const base = equipmentFromTemplate(a.type, id)
+  const notes = [
+    a.serialNumber && `Serienr.: ${a.serialNumber}`,
+    a.voltage && `Spenning: ${a.voltage}`,
+    a.gas && 'Gassdrevet: effekten gjelder bare strømforbruket.',
+  ].filter(Boolean)
+  return {
+    ...base,
+    name: a.manufacturer ? `${EQUIPMENT_TYPE_NAMES[a.type]} ${a.manufacturer}` : base.name,
+    manufacturer: a.manufacturer,
+    model: a.model,
+    watt: a.watt ? Math.round(a.watt) : base.watt,
+    isEstimate: !a.watt,
+    comment: notes.join('\n').slice(0, 2000),
   }
 }

@@ -96,6 +96,15 @@ describe('tilgang', () => {
 })
 
 describe('kvote, kostnad og forbruk', () => {
+  it('typeskilt på utstyr godtas som skanningstype, ukjente typer avvises', async () => {
+    await clearUsage()
+    await enable()
+    const r = await reserve(bizOrg, staff, 'utstyr')
+    expect((await t.su<{ kind: string }>('select kind from public.ai_usage where id = $1', [r.id]))[0].kind).toBe('utstyr')
+    await expect(reserve(bizOrg, staff, 'bilskilt')).rejects.toThrow()
+    await clearUsage()
+  })
+
   it('registrerer modell, tokens og kostnad fra prisene', async () => {
     await clearUsage()
     await enable({ model: 'claude-haiku-5-5', input_usd_per_mtok: 0.1, output_usd_per_mtok: 0.5 })

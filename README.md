@@ -45,7 +45,7 @@ npm run deploy   # bygger med .env.local og publiserer (cf deploy)
 | Lager (Business) | Beholdning per ingrediens, lagerverdi, minimumsbeholdning, innkjøp, uttak og varetelling. Produksjoner kan trekke ingrediensene fra lageret automatisk |
 | Matsvinn (Business) | Registrering av svinn med årsak og kostnad på dagen, valgfritt uttak fra lager, oversikt per årsak og vare |
 | Ingredienser | Register med kategori, pakning, enhet, pris, leverandør, varenummer, produsent, strekkode, mva, råvaresvinn, minimumsbeholdning, kommentar, prishistorikk og sammenligning av leverandørpriser (flere leverandører: Business), og de 14 merkepliktige allergenene (inneholder, spor, inneholder ikke, ukjent). **Skann kvittering** og **skann strekkode** (Pro) |
-| Utstyr | Utstyrsregister med 16 typer og maler (merket som anslag), effekt i W eller kW, forvarming, drift, målt forbruk, kapasitet. Kjøl, frys og ventilasjon vises som felles driftskostnad per måned |
+| Utstyr | Utstyrsregister med 16 typer og maler (merket som anslag), effekt i W eller kW, forvarming, drift, målt forbruk, kapasitet. Kjøl, frys og ventilasjon vises som felles driftskostnad per måned. **Skann typeskilt** med AI (produsent, modell, effekt og type) |
 | Personal og drift | Roller med timekostnad (detaljert: timelønn, feriepenger, pensjon, arbeidsgiveravgift, andre kostnader – eller ferdig timekostnad). Faste driftskostnader per måned og strøm til kjøl/frys/ventilasjon, fordelt på antall per måned. Eier/administrator endrer |
 | Menyer | Frokost, lunsj, middag, dagens rett, catering, sesong og egne menyer. Kostnad, pris eks. mva, fortjeneste, margin og råvareandel per rett, prisforslag og utskriftsvennlig allergenoversikt |
 | Bakehistorikk / Produksjonshistorikk | Lagrede bakinger og produksjoner som øyeblikksbilder, med statistikk for uke, måned og år |
@@ -54,7 +54,7 @@ npm run deploy   # bygger med .env.local og publiserer (cf deploy)
 
 ### Skanning
 
-Menypunktet **Skann** har fire valg: skann ingrediens, skann oppskrift, skann kvittering eller leverandørfaktura, og last opp bilde. Det virker på iPhone, Android, nettbrett og PC. Brukeren kontrollerer alltid resultatet i et redigerbart skjema før noe lagres, og godkjenner hver prisendring fra en kvittering.
+Menypunktet **Skann** har fem valg: skann ingrediens, skann oppskrift, skann kvittering eller leverandørfaktura, skann ovn eller utstyr (typeskiltet, bare med AI), og last opp bilde. Det virker på iPhone, Android, nettbrett og PC. Brukeren kontrollerer alltid resultatet i et redigerbart skjema før noe lagres, og godkjenner hver prisendring fra en kvittering.
 
 **På telefonen (Pro):** tekstgjenkjenning og strekkoder kjører i nettleseren. Bildene sendes ikke til noen server.
 
@@ -151,6 +151,7 @@ Ligger i `supabase/migrations/` og kjøres i rekkefølge:
 | `20261202120000_kalkylesats.sql` | Medlemmer får bare rollenavn i `cost_settings` (ingen timekostnad), og en felles kalkylesats (`calculationRate`) som administrator setter. Medlemmer regner personal med kalkylesatsen. **Krever migrasjon 10** |
 | `20261201120000_skjult_timelonn.sql` | Timelønn, feriepenger, pensjon og arbeidsgiveravgift flyttes til `staff_wages`, som bare eier og administrator kan lese. `cost_settings` får bare rollenavn og ferdig timekostnad. Eksisterende data flyttes uten tap. **Krever fase 2-migrasjonen** |
 | `20261129120000_matkalkulator_fase3.sql` | AI-skanning: `ai_settings` (av som standard, Claude Haiku 5.5), `plan_features.ai_scans_per_month`, `ai_usage` (forbruk uten innhold), `reserve_ai_scan`/`finish_ai_scan` (bare service_role), `get_ai_status` og admin-funksjoner. **Krever fase 2-migrasjonen** |
+| `20261213120000_skann_utstyr.sql` | `ai_usage.kind` godtar `utstyr` (AI-skanning av typeskilt). **Kjøres før ny frontend og ny `ai-scan` publiseres** |
 
 Kjøre mot det eksterne prosjektet (etter godkjenning):
 

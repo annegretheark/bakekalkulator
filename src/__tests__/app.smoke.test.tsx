@@ -127,14 +127,21 @@ describe('appen', () => {
     expect(await screen.findByRole('heading', { level: 2, name: /Skann kvittering eller faktura/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Ta bilde$/ })).toBeTruthy()
 
-    // Skann-siden har de fire valgene. Uten innlogging vises ikke AI-tolkning.
+    // Skann-siden har valgene. Uten innlogging vises ikke AI-tolkning.
     await go('skann')
-    for (const name of [/Skann ingrediens/, /Skann oppskrift/, /Skann kvittering eller faktura/, /Last opp bilde/]) {
+    for (const name of [/Skann ingrediens/, /Skann oppskrift/, /Skann kvittering eller faktura/, /Skann ovn eller utstyr/, /Last opp bilde/]) {
       expect(await screen.findByRole('button', { name })).toBeTruthy()
     }
     expect(screen.queryByRole('button', { name: /Tolk med AI/ })).toBeNull()
     await act(async () => { screen.getByRole('button', { name: /Last opp bilde/ }).click() })
     await act(async () => { screen.getByRole('button', { name: /Bilde av oppskrift/ }).click() })
     expect(await screen.findByRole('button', { name: /Velg bilder/ })).toBeTruthy()
+
+    // Typeskilt krever AI: uten innlogging kan utstyret registreres manuelt
+    await go('utstyr')
+    await act(async () => { (await screen.findByRole('button', { name: /Skann typeskilt/ })).click() })
+    expect(await screen.findByText(/krever innlogging/)).toBeTruthy()
+    await act(async () => { screen.getByRole('button', { name: /Registrer manuelt/ }).click() })
+    expect(await screen.findByRole('heading', { name: /Nytt utstyr/ })).toBeTruthy()
   })
 })
